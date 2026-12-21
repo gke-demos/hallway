@@ -74,11 +74,11 @@ entry:
 "kubecon-eu-2027": {
     Slug:           "kubecon-eu-2027",
     Name:           "KubeCon + CloudNativeCon Europe 2027",
-    Location:       "Amsterdam, Netherlands",
-    Dates:          "March 23–26, 2027",
+    Location:       "Barcelona, Spain",
+    Dates:          "March 15–18, 2027",
     TZLabel:        "CET (UTC+1)",
     TZShort:        "CET",
-    SessionizeCode: "<code>",
+    SessionizeCode: "themdqlg",
     ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=",
 },
 ```
@@ -90,8 +90,8 @@ entry:
   {
     "slug": "kubecon-eu-2027",
     "name": "KubeCon + CloudNativeCon Europe 2027",
-    "location": "Amsterdam, Netherlands",
-    "dates": "March 23–26, 2027",
+    "location": "Barcelona, Spain",
+    "dates": "March 15–18, 2027",
     "tzLabel": "CET (UTC+1)",
     "tzShort": "CET",
     "sessionizeCode": "<code>",
@@ -146,6 +146,14 @@ GOOGLE_CLOUD_LOCATION=us-central1 \
 
 # as an MCP stdio server (e.g. for Claude Desktop)
 ./hallway -stdio
+
+# one-shot CLI queries (JSON to stdout; logs to stderr)
+./hallway -data-dir ./data -event kubecon-eu-2027 events
+./hallway -data-dir ./data -event kubecon-eu-2027 find -company Google
+./hallway -data-dir ./data -event kubecon-eu-2027-colo find -company Google
+./hallway -data-dir ./data -event kubecon-eu-2027 speaker "Tim Hokin"
+./hallway -data-dir ./data -event kubecon-eu-2027 search -k 5 "eBPF observability"
+./hallway -data-dir ./data -event kubecon-eu-2027 refresh
 ```
 
 Either backend embeds sessions once and caches vectors to

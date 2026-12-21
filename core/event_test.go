@@ -125,3 +125,32 @@ func TestDefaultEventIsRegistered(t *testing.T) {
 		t.Fatalf("DefaultEventSlug %q is not registered: %v", DefaultEventSlug, err)
 	}
 }
+
+func TestKubeConEU2027Registered(t *testing.T) {
+	for slug, wantCode := range map[string]string{
+		"kubecon-eu-2027":      "themdqlg",
+		"kubecon-eu-2027-colo": "5h2kbde6",
+	} {
+		ev, err := LookupEvent(slug)
+		if err != nil {
+			t.Fatalf("LookupEvent(%q): %v", slug, err)
+		}
+		if ev.SessionizeCode != wantCode {
+			t.Errorf("%s SessionizeCode = %q, want %q", slug, ev.SessionizeCode, wantCode)
+		}
+	}
+}
+
+func TestSpeakerCompanyOverridePrecedence(t *testing.T) {
+	got := company([]struct {
+		Question string `json:"question"`
+		Answer   string `json:"answer"`
+	}{
+		{Question: "Company", Answer: "OldCo"},
+		{Question: "Company Override", Answer: "MidCo"},
+		{Question: "Speaker Company Override", Answer: "Google"},
+	})
+	if got != "Google" {
+		t.Errorf("company() = %q, want Google", got)
+	}
+}

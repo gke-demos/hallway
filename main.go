@@ -110,16 +110,39 @@ func main() {
 			"GOOGLE_GENAI_USE_VERTEXAI=true + GOOGLE_CLOUD_PROJECT (Vertex/ADC); using keyword/BM25 only")
 	}
 
+	// Default -all/-speakers to all.json/speakers.json only when -data-dir was
+	// not explicitly set, so `-data-dir <dir> -event <slug>` reads
+	// `<dir>/<slug>-{all,speakers}.json` without needing `-all "" -speakers ""`.
+	setFlags := map[string]bool{}
+	flag.Visit(func(f *flag.Flag) { setFlags[f.Name] = true })
+	primaryAll, primarySpk := *allPath, *spkPath
+	if setFlags["data-dir"] && !setFlags["all"] && !setFlags["speakers"] {
+		primaryAll, primarySpk = "", ""
+	}
+
 	store := core.NewStore(core.StoreConfig{
 		Dir:             *dataDir,
 		CacheDir:        *cacheDir,
 		SessionizeURL:   *base,
 		Embedder:        emb,
 		Primary:         event.Slug,
-		PrimaryAll:      *allPath,
-		PrimarySpeakers: *spkPath,
+		PrimaryAll:      primaryAll,
+		PrimarySpeakers: primarySpk,
 	})
 	svc := &core.Service{Store: store, Default: event.Slug}
+
+	// One-shot CLI mode: run a single query/command, write JSON to stdout, exit.
+	if flag.NArg() > 0 {
+		if *refresh || *code != "" {
+			if _, err := store.Refresh(ctx, event.Slug); err != nil {
+				log.Printf("WARNING: %v", err)
+			}
+		}
+		if err := runCLI(ctx, svc, flag.Args(), os.Stdout); err != nil {
+			log.Fatalf("%v", err)
+		}
+		return
+	}
 
 	// Load the default event eagerly so startup fails loudly on bad data rather
 	// than on the first tool call. Other events load on demand.
