@@ -87,6 +87,9 @@ func company(qa []struct {
 	for _, q := range qa {
 		m[q.Question] = strings.TrimSpace(q.Answer)
 	}
+	if v := m["Speaker Company Override"]; v != "" {
+		return v
+	}
 	if v := m["Company Override"]; v != "" {
 		return v
 	}

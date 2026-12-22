@@ -72,6 +72,26 @@ var events = map[string]Event{
 		SessionizeCode: "svi82w6c",
 		ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/program/schedule/?id=",
 	},
+	"kubecon-eu-2027": {
+		Slug:           "kubecon-eu-2027",
+		Name:           "KubeCon + CloudNativeCon Europe 2027",
+		Location:       "Barcelona, Spain",
+		Dates:          "March 15–18, 2027",
+		TZLabel:        "CET (UTC+1)",
+		TZShort:        "CET",
+		SessionizeCode: "themdqlg",
+		ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=",
+	},
+	"kubecon-eu-2027-colo": {
+		Slug:           "kubecon-eu-2027-colo",
+		Name:           "KubeCon + CloudNativeCon Europe 2027 — CNCF-hosted Co-located Events",
+		Location:       "Barcelona, Spain",
+		Dates:          "March 15, 2027",
+		TZLabel:        "CET (UTC+1)",
+		TZShort:        "CET",
+		SessionizeCode: "5h2kbde6",
+		ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/cncf-hosted-co-located-schedule/?id=",
+	},
 }
 
 // eventsMu guards the registry. Tools can now name an event per call, so

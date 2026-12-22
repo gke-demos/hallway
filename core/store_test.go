@@ -135,15 +135,23 @@ func newFakeSessionize(t *testing.T, sessions int) *fakeSessionize {
 	return f
 }
 
-// registerTestEvent puts fakeEvent in the registry for the duration of a test.
+// registerTestEvent puts fakeEvent in the registry for the duration of a test,
+// restoring any prior entry on cleanup.
 func registerTestEvent(t *testing.T) Event {
 	t.Helper()
+	eventsMu.Lock()
+	prev, hadPrev := events[fakeEvent.Slug]
+	eventsMu.Unlock()
 	if err := RegisterEvent(fakeEvent); err != nil {
 		t.Fatalf("RegisterEvent: %v", err)
 	}
 	t.Cleanup(func() {
 		eventsMu.Lock()
-		delete(events, fakeEvent.Slug)
+		if hadPrev {
+			events[fakeEvent.Slug] = prev
+		} else {
+			delete(events, fakeEvent.Slug)
+		}
 		eventsMu.Unlock()
 	})
 	return fakeEvent
