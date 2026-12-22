@@ -25,13 +25,13 @@ import (
 // fakeEvent is a deliberately non-NA event: if anything is still hardcoded to
 // KubeCon North America 2026, these tests fail.
 var fakeEvent = Event{
-	Slug:           "kubecon-eu-2027",
-	Name:           "KubeCon + CloudNativeCon Europe 2027",
-	Location:       "Amsterdam, Netherlands",
-	Dates:          "March 23–26, 2027",
+	Slug:           "kubecon-eu-2099",
+	Name:           "KubeCon + CloudNativeCon Europe 2099",
+	Location:       "Barcelona, Spain",
+	Dates:          "March 15–18, 2099",
 	TZLabel:        "CET (UTC+1)",
 	TZShort:        "CET",
-	SessionizeCode: "eu27code",
+	SessionizeCode: "eu99code",
 	ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=",
 }
 
@@ -127,30 +127,84 @@ func TestDefaultEventIsRegistered(t *testing.T) {
 }
 
 func TestKubeConEU2027Registered(t *testing.T) {
-	for slug, wantCode := range map[string]string{
-		"kubecon-eu-2027":      "themdqlg",
-		"kubecon-eu-2027-colo": "5h2kbde6",
-	} {
-		ev, err := LookupEvent(slug)
+	if DefaultEventSlug != "kubecon-na-2026" {
+		t.Fatalf("DefaultEventSlug = %q, want kubecon-na-2026", DefaultEventSlug)
+	}
+	want := []Event{
+		{
+			Slug:           "kubecon-eu-2027",
+			Name:           "KubeCon + CloudNativeCon Europe 2027",
+			Location:       "Barcelona, Spain",
+			Dates:          "March 15–18, 2027",
+			TZLabel:        "CET (UTC+1)",
+			TZShort:        "CET",
+			SessionizeCode: "themdqlg",
+			ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id=",
+		},
+		{
+			Slug:           "kubecon-eu-2027-colo",
+			Name:           "KubeCon + CloudNativeCon Europe 2027 — CNCF-hosted Co-located Events",
+			Location:       "Barcelona, Spain",
+			Dates:          "March 15, 2027",
+			TZLabel:        "CET (UTC+1)",
+			TZShort:        "CET",
+			SessionizeCode: "5h2kbde6",
+			ScheduleURL:    "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/co-located-events/cncf-hosted-co-located-schedule/?id=",
+		},
+	}
+	for _, w := range want {
+		got, err := LookupEvent(w.Slug)
 		if err != nil {
-			t.Fatalf("LookupEvent(%q): %v", slug, err)
+			t.Fatalf("LookupEvent(%q): %v", w.Slug, err)
 		}
-		if ev.SessionizeCode != wantCode {
-			t.Errorf("%s SessionizeCode = %q, want %q", slug, ev.SessionizeCode, wantCode)
+		if got != w {
+			t.Errorf("LookupEvent(%q) = %+v, want %+v", w.Slug, got, w)
 		}
 	}
 }
 
 func TestSpeakerCompanyOverridePrecedence(t *testing.T) {
-	got := company([]struct {
+	type qa = struct {
 		Question string `json:"question"`
 		Answer   string `json:"answer"`
+	}
+	cases := []struct {
+		name string
+		in   []qa
+		want string
 	}{
-		{Question: "Company", Answer: "OldCo"},
-		{Question: "Company Override", Answer: "MidCo"},
-		{Question: "Speaker Company Override", Answer: "Google"},
-	})
-	if got != "Google" {
-		t.Errorf("company() = %q, want Google", got)
+		{
+			name: "speaker company override wins",
+			in: []qa{
+				{Question: "Company", Answer: "OldCo"},
+				{Question: "Company Override", Answer: "MidCo"},
+				{Question: "Speaker Company Override", Answer: "  Google  "},
+			},
+			want: "Google",
+		},
+		{
+			name: "empty speaker company override falls back to company override",
+			in: []qa{
+				{Question: "Company", Answer: "OldCo"},
+				{Question: "Company Override", Answer: "MidCo"},
+				{Question: "Speaker Company Override", Answer: "   "},
+			},
+			want: "MidCo",
+		},
+		{
+			name: "empty overrides fall back to company",
+			in: []qa{
+				{Question: "Company", Answer: "  Google Cloud "},
+				{Question: "Speaker Company Override", Answer: ""},
+			},
+			want: "Google Cloud",
+		},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			if got := company(tc.in); got != tc.want {
+				t.Errorf("company() = %q, want %q", got, tc.want)
+			}
+		})
 	}
 }

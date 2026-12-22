@@ -70,6 +70,10 @@ type StoreConfig struct {
 	PrimaryAll      string
 	PrimarySpeakers string
 
+	// RequireWrite causes Refresh/build to return an error when fetched data
+	// cannot be persisted to disk (default false: best-effort caching for servers).
+	RequireWrite bool
+
 	// Logf receives operational messages. Nil uses the standard logger.
 	Logf func(format string, args ...any)
 }
@@ -217,6 +221,9 @@ func (s *Store) build(ctx context.Context, ev Event, force bool) (*Snapshot, err
 			// Cache to disk so a restart doesn't refetch. Best effort: a
 			// read-only working directory shouldn't stop us serving.
 			if werr := d.Write(allPath, spkPath); werr != nil {
+				if s.cfg.RequireWrite {
+					return nil, fmt.Errorf("refresh %s: %w", ev.Slug, werr)
+				}
 				s.logf("WARNING: %s: could not cache data to disk: %v", ev.Slug, werr)
 			}
 		case force:

@@ -39,6 +39,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"time"
 
@@ -51,7 +52,7 @@ func main() {
 	var (
 		allPath  = flag.String("all", "all.json", "path to the default event's Sessionize /All export")
 		spkPath  = flag.String("speakers", "speakers.json", "path to the default event's Sessionize /Speakers export")
-		dataDir  = flag.String("data-dir", ".", "directory holding <event>-all.json / <event>-speakers.json for non-default events")
+		dataDir  = flag.String("data-dir", ".", "directory holding <event>-all.json / <event>-speakers.json (also used for the default event unless -all/-speakers are explicitly set)")
 		cacheDir = flag.String("cache-dir", ".", "directory for per-event embedding caches (empty disables caching)")
 		addr     = flag.String("addr", ":8080", "listen address for REST + MCP-over-HTTP")
 		stdio    = flag.Bool("stdio", false, "run as an MCP stdio server instead of HTTP")
@@ -86,16 +87,29 @@ func main() {
 	if err != nil {
 		log.Fatalf("%v", err)
 	}
-	if *code != "" {
+	cliMode := flag.NArg() > 0
+	if cliMode {
+		if *stdio {
+			log.Fatalf("-stdio cannot be combined with a CLI subcommand (%s)", flag.Arg(0))
+		}
+		if *interval > 0 {
+			log.Fatalf("-refresh-interval cannot be combined with a CLI subcommand (%s)", flag.Arg(0))
+		}
+	} else if *code != "" {
 		event.SessionizeCode = *code
 		if err := core.RegisterEvent(event); err != nil {
 			log.Fatalf("%v", err)
 		}
 	}
-	log.Printf("default event: %s (%s, code=%s)", event.Name, event.Slug, event.SessionizeCode)
+	if !cliMode {
+		log.Printf("default event: %s (%s, code=%s)", event.Name, event.Slug, event.SessionizeCode)
+	}
 
 	var emb embed.Embedder
-	if v, requested, err := embed.NewVertexFromEnv(ctx); requested {
+	needEmbed := !cliMode || flag.Arg(0) == "search"
+	if !needEmbed {
+		// Skip initializing embeddings for non-semantic one-shot CLI subcommands.
+	} else if v, requested, err := embed.NewVertexFromEnv(ctx); requested {
 		if err != nil {
 			log.Fatalf("vertex embeddings: %v", err)
 		}
@@ -110,16 +124,11 @@ func main() {
 			"GOOGLE_GENAI_USE_VERTEXAI=true + GOOGLE_CLOUD_PROJECT (Vertex/ADC); using keyword/BM25 only")
 	}
 
-	// Default -all/-speakers to all.json/speakers.json only when -data-dir was
-	// not explicitly set, so `-data-dir <dir> -event <slug>` reads
-	// `<dir>/<slug>-{all,speakers}.json` without needing `-all "" -speakers ""`.
 	setFlags := map[string]bool{}
 	flag.Visit(func(f *flag.Flag) { setFlags[f.Name] = true })
-	primaryAll, primarySpk := *allPath, *spkPath
-	if setFlags["data-dir"] && !setFlags["all"] && !setFlags["speakers"] {
-		primaryAll, primarySpk = "", ""
-	}
+	primaryAll, primarySpk := resolvePrimaryPaths(*dataDir, event.Slug, *allPath, *spkPath, setFlags)
 
+	requireWrite := cliMode && flag.Arg(0) == "refresh"
 	store := core.NewStore(core.StoreConfig{
 		Dir:             *dataDir,
 		CacheDir:        *cacheDir,
@@ -128,17 +137,17 @@ func main() {
 		Primary:         event.Slug,
 		PrimaryAll:      primaryAll,
 		PrimarySpeakers: primarySpk,
+		RequireWrite:    requireWrite,
 	})
 	svc := &core.Service{Store: store, Default: event.Slug}
 
-	// One-shot CLI mode: run a single query/command, write JSON to stdout, exit.
-	if flag.NArg() > 0 {
-		if *refresh || *code != "" {
-			if _, err := store.Refresh(ctx, event.Slug); err != nil {
-				log.Printf("WARNING: %v", err)
-			}
+	// One-shot CLI mode: parse subcommand and flags first, write JSON to stdout, exit.
+	if cliMode {
+		opts := cliOptions{
+			refresh:      *refresh || *code != "",
+			codeOverride: *code,
 		}
-		if err := runCLI(ctx, svc, flag.Args(), os.Stdout); err != nil {
+		if err := runCLI(ctx, svc, flag.Args(), os.Stdout, os.Stderr, opts); err != nil {
 			log.Fatalf("%v", err)
 		}
 		return
@@ -189,4 +198,23 @@ func main() {
 	if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
 		log.Fatalf("http server: %v", err)
 	}
+}
+
+// resolvePrimaryPaths returns the All and Speakers file paths for the default
+// event. When -data-dir is explicitly supplied, each unset flag falls back to
+// <data-dir>/<slug>-{all,speakers}.json independently so setting only one of
+// -all or -speakers never silently mixes with a CWD default file.
+func resolvePrimaryPaths(dataDir, slug, allFlag, spkFlag string, setFlags map[string]bool) (string, string) {
+	if !setFlags["data-dir"] {
+		return allFlag, spkFlag
+	}
+	primaryAll := allFlag
+	if !setFlags["all"] {
+		primaryAll = filepath.Join(dataDir, slug+"-all.json")
+	}
+	primarySpk := spkFlag
+	if !setFlags["speakers"] {
+		primarySpk = filepath.Join(dataDir, slug+"-speakers.json")
+	}
+	return primaryAll, primarySpk
 }

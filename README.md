@@ -94,7 +94,7 @@ entry:
     "dates": "March 15–18, 2027",
     "tzLabel": "CET (UTC+1)",
     "tzShort": "CET",
-    "sessionizeCode": "<code>",
+    "sessionizeCode": "themdqlg",
     "scheduleUrl": "https://events.linuxfoundation.org/kubecon-cloudnativecon-europe/program/schedule/?id="
   }
 ]
@@ -156,11 +156,18 @@ GOOGLE_CLOUD_LOCATION=us-central1 \
 ./hallway -data-dir ./data -event kubecon-eu-2027 refresh
 ```
 
+In one-shot CLI mode, pass subcommand flags before positional arguments (e.g.
+`search -k 5 "eBPF"`). `events` reports `loaded: false` without preloading files
+from disk, `refresh` creates `-data-dir` if needed and fails if writing fails,
+and embeddings are only initialized for `search`.
+
 Either backend embeds sessions once and caches vectors to
 `<cache-dir>/<event>.embeddings.json`.
 
 Flags: `-addr` (listen addr), `-all`/`-speakers` (default event's data files),
-`-data-dir` (where other events' data lives), `-cache-dir` (vector caches),
+`-data-dir` (where `<slug>-all.json` / `<slug>-speakers.json` live; when passed
+explicitly, any unset `-all`/`-speakers` defaults inside `-data-dir` too),
+`-cache-dir` (vector caches),
 `-stdio` (MCP stdio mode), `-event` (default conference), `-events` (register
 more), `-refresh` / `-refresh-interval` / `-sessionize-code` /
 `-sessionize-url` (data freshness, below).
@@ -249,7 +256,7 @@ curl -sX POST localhost:8080/tools/refresh_data -d '{}'   # on demand (also an M
 | `-refresh-interval` | `0` | Re-fetch every loaded event on this interval; `0` disables |
 | `-sessionize-code` | *(empty)* | Override the default event's API code. **Non-empty implies `-refresh`.** |
 | `-sessionize-url` | `https://sessionize.com/api/v2` | API base; endpoints are `{url}/{code}/view/{All,Speakers}` |
-| `-data-dir` | `.` | Where non-default events' `<slug>-all.json` / `<slug>-speakers.json` live |
+| `-data-dir` | `.` | Where `<slug>-all.json` / `<slug>-speakers.json` live (also used for the default event when `-all`/`-speakers` are unset) |
 
 Failure behavior — stale data always beats no data:
 

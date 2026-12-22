@@ -35,6 +35,17 @@ func newTestService(t *testing.T, srv *fakeSessionize) (*Service, Event, Event) 
 		SessionizeCode: "cn27code",
 		ScheduleURL:    "https://example.org/china/schedule/?id=",
 	}
+	type saved struct {
+		ev Event
+		ok bool
+	}
+	prior := make(map[string]saved, 2)
+	eventsMu.Lock()
+	for _, e := range []Event{primary, secondary} {
+		p, ok := events[e.Slug]
+		prior[e.Slug] = saved{ev: p, ok: ok}
+	}
+	eventsMu.Unlock()
 	for _, e := range []Event{primary, secondary} {
 		if err := RegisterEvent(e); err != nil {
 			t.Fatalf("RegisterEvent(%s): %v", e.Slug, err)
@@ -42,8 +53,13 @@ func newTestService(t *testing.T, srv *fakeSessionize) (*Service, Event, Event) 
 	}
 	t.Cleanup(func() {
 		eventsMu.Lock()
-		delete(events, primary.Slug)
-		delete(events, secondary.Slug)
+		for slug, s := range prior {
+			if s.ok {
+				events[slug] = s.ev
+			} else {
+				delete(events, slug)
+			}
+		}
 		eventsMu.Unlock()
 	})
 
